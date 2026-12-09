@@ -1,6 +1,5 @@
-import React from 'react'
 import { CheckCircle2, Flower2, Sparkles } from 'lucide-react'
-import { CurrencyCode, Language, MonthPlan } from '../../types'
+import { CurrencyCode, Language, MonthPlan, MonthReflection } from '../../types'
 import { formatMoney } from '../../lib/kakeibo'
 import { TRANSLATIONS } from '../../lib/i18n'
 
@@ -14,6 +13,8 @@ interface ReflectionViewProps {
   onUpdatePlan: (patch: Partial<MonthPlan>) => void
   onCelebrate: () => void
 }
+
+type ReflectionTextField = 'wentWell' | 'overspent' | 'nextGoal'
 
 export function ReflectionView({
   plan,
@@ -34,6 +35,26 @@ export function ReflectionView({
     plan.reflection.overspent?.trim() ||
     plan.reflection.nextGoal?.trim()
   )
+
+  const updateReflection = (patch: Partial<MonthReflection>) => {
+    onUpdatePlan({
+      reflection: {
+        ...plan.reflection,
+        ...patch,
+      },
+    })
+  }
+
+  const prompts: {
+    field: ReflectionTextField
+    title: string
+    sub: string
+    placeholder: string
+  }[] = [
+    { field: 'wentWell', title: tr.q1Title, sub: tr.q1Sub, placeholder: tr.q1Placeholder },
+    { field: 'overspent', title: tr.q2Title, sub: tr.q2Sub, placeholder: tr.q2Placeholder },
+    { field: 'nextGoal', title: tr.q3Title, sub: tr.q3Sub, placeholder: tr.q3Placeholder },
+  ]
 
   return (
     <div className="ledger-screen">
@@ -112,11 +133,8 @@ export function ReflectionView({
                 type="button"
                 className={`blossom-btn ${isSelected ? 'active' : ''}`}
                 onClick={() =>
-                  onUpdatePlan({
-                    reflection: {
-                      ...plan.reflection,
-                      mindfulnessScore: plan.reflection.mindfulnessScore === score ? 0 : score,
-                    },
+                  updateReflection({
+                    mindfulnessScore: plan.reflection.mindfulnessScore === score ? 0 : score,
                   })
                 }
                 title={`${score} / 5`}
@@ -140,50 +158,18 @@ export function ReflectionView({
         </div>
 
         <div className="reflection-prompts">
-          <label>
-            <span>{tr.q1Title}</span>
-            <small>{tr.q1Sub}</small>
-            <textarea
-              value={plan.reflection.wentWell}
-              onChange={(e) =>
-                onUpdatePlan({
-                  reflection: { ...plan.reflection, wentWell: e.target.value },
-                })
-              }
-              placeholder={tr.q1Placeholder}
-              rows={3}
-            />
-          </label>
-
-          <label>
-            <span>{tr.q2Title}</span>
-            <small>{tr.q2Sub}</small>
-            <textarea
-              value={plan.reflection.overspent}
-              onChange={(e) =>
-                onUpdatePlan({
-                  reflection: { ...plan.reflection, overspent: e.target.value },
-                })
-              }
-              placeholder={tr.q2Placeholder}
-              rows={3}
-            />
-          </label>
-
-          <label>
-            <span>{tr.q3Title}</span>
-            <small>{tr.q3Sub}</small>
-            <textarea
-              value={plan.reflection.nextGoal}
-              onChange={(e) =>
-                onUpdatePlan({
-                  reflection: { ...plan.reflection, nextGoal: e.target.value },
-                })
-              }
-              placeholder={tr.q3Placeholder}
-              rows={3}
-            />
-          </label>
+          {prompts.map((prompt) => (
+            <label key={prompt.field}>
+              <span>{prompt.title}</span>
+              <small>{prompt.sub}</small>
+              <textarea
+                value={plan.reflection[prompt.field]}
+                onChange={(e) => updateReflection({ [prompt.field]: e.target.value })}
+                placeholder={prompt.placeholder}
+                rows={3}
+              />
+            </label>
+          ))}
         </div>
 
         {/* Traditional Japanese Hanko Seal (判子) */}
@@ -192,7 +178,7 @@ export function ReflectionView({
             <div className="hanko-seal" title={tr.hankoSealCompleted}>
               <div className="hanko-seal-inner">
                 <span className="hanko-kanji">済</span>
-                <span className="hanko-sub">{lang === 'es' ? 'KAKEIBO' : 'KAKEIBO'}</span>
+                <span className="hanko-sub">KAKEIBO</span>
               </div>
             </div>
             <div className="hanko-copy">

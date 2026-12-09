@@ -1,4 +1,4 @@
-import { CurrencyCode, ExpenseKind, Language, Pillar } from '../types'
+import { ExpenseKind, Language, Pillar } from '../types'
 
 export interface TranslationSchema {
   brand: {

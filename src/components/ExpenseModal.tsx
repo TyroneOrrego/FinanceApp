@@ -1,8 +1,14 @@
-
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState, FormEvent } from 'react'
 import { Check, Heart, Sparkles, X } from 'lucide-react'
 import { CurrencyCode, Expense, ExpenseKind, Language, Pillar } from '../types'
-import { CURRENCIES, PILLARS } from '../lib/kakeibo'
+import {
+  CURRENCIES,
+  isZeroDecimalCurrency,
+  parseAmountInput,
+  PILLARS,
+  sanitizeAmountInput,
+} from '../lib/kakeibo'
+import { getTodayIsoDate } from '../lib/date'
 import { TRANSLATIONS } from '../lib/i18n'
 
 interface ExpenseModalProps {
@@ -24,7 +30,7 @@ export function ExpenseModal({
 }: ExpenseModalProps) {
   const [amount, setAmount] = useState('')
   const [description, setDescription] = useState('')
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(() => getTodayIsoDate())
   const [pillar, setPillar] = useState<Pillar>('Survival')
   const [kind, setKind] = useState<ExpenseKind>('Need')
 
@@ -41,7 +47,7 @@ export function ExpenseModal({
     } else {
       setAmount('')
       setDescription('')
-      setDate(new Date().toISOString().slice(0, 10))
+      setDate(getTodayIsoDate())
       setPillar('Survival')
       setKind('Need')
     }
@@ -49,16 +55,15 @@ export function ExpenseModal({
 
   if (!isOpen) return null
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const isZeroDec = isZeroDecimalCurrency(currency)
+  const currencySymbol = CURRENCIES[currency]?.symbol || '$'
+
+  const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
-    // Strip any non-numeric characters except dots/commas for safety
-    const cleaned = amount.replace(/[^0-9.]/g, '')
-    const numericAmount = parseFloat(cleaned)
-    if (isNaN(numericAmount) || numericAmount <= 0 || !description.trim()) {
+    const finalAmount = parseAmountInput(amount, currency)
+    if (finalAmount <= 0 || !description.trim()) {
       return
     }
-    // For COP: round to nearest integer (no decimals)
-    const finalAmount = currency === 'COP' ? Math.round(numericAmount) : numericAmount
 
     onSave(
       {
@@ -72,9 +77,6 @@ export function ExpenseModal({
     )
     onClose()
   }
-
-  const isCop = currency === 'COP'
-  const currencySymbol = CURRENCIES[currency]?.symbol || '$'
 
   return (
     <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true">
@@ -143,22 +145,13 @@ export function ExpenseModal({
                 <span className="currency-symbol">{currencySymbol}</span>
                 <input
                   type="text"
-                  inputMode="numeric"
+                  inputMode={isZeroDec ? 'numeric' : 'decimal'}
                   autoComplete="off"
                   required
                   autoFocus
-                  placeholder={isCop ? '50000' : '0.00'}
+                  placeholder={isZeroDec ? '50000' : '0.00'}
                   value={amount}
-                  onChange={(e) => {
-                    const val = e.target.value
-                    if (isCop) {
-                      // COP: solo dígitos enteros
-                      setAmount(val.replace(/[^0-9]/g, ''))
-                    } else {
-                      // Otras monedas: dígitos + punto decimal opcional
-                      if (/^[0-9]*\.?[0-9]*$/.test(val)) setAmount(val)
-                    }
-                  }}
+                  onChange={(e) => setAmount(sanitizeAmountInput(e.target.value, currency))}
                 />
               </div>
             </div>

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import { useMemo } from 'react'
 import {
   AlertCircle,
   BookOpen,
@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import { CurrencyCode, Expense, Language, MonthPlan, Pillar } from '../../types'
 import { formatMoney } from '../../lib/kakeibo'
-import { formatMonthLabel } from '../../lib/date'
+import { formatMonthLabel, parseMonthKey } from '../../lib/date'
 import { TRANSLATIONS } from '../../lib/i18n'
 import { ExpenseItemRow } from '../ExpenseItemRow'
 import { TabId } from '../BottomNav'
@@ -98,9 +98,8 @@ export function DashboardView({
         icon: <AlertCircle size={14} />,
       }
     }
-    const year = Number(month.slice(0, 4))
-    const mNum = Number(month.slice(5, 7))
-    const totalDays = new Date(year, mNum, 0).getDate()
+    const { year, monthIndex } = parseMonthKey(month)
+    const totalDays = new Date(year, monthIndex + 1, 0).getDate()
     const baselineDaily = allowance / totalDays
 
     if (daily >= baselineDaily * 0.85) {

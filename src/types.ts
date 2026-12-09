@@ -8,7 +8,6 @@ export interface Expense {
   description: string
   pillar: Pillar
   kind: ExpenseKind
-  tags?: string[]
   isSample?: boolean
 }
 
@@ -38,7 +37,6 @@ export interface CurrencyConfig {
   code: CurrencyCode
   symbol: string
   label: string
-  rate?: number
 }
 
 export interface PillarInfo {
@@ -48,8 +46,14 @@ export interface PillarInfo {
   color: string
   bgColor: string
   borderColor: string
-  note: string
-  examples: string
+}
+
+export interface MonthMetrics {
+  spent: number
+  allowance: number
+  remaining: number
+  savedActual: number
+  savingsRate: number
 }
 
 export interface UserSettings {

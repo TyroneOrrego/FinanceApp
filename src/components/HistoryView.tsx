@@ -1,6 +1,7 @@
-import { ArrowRight, Calendar, DollarSign, PiggyBank, Sparkles, TrendingUp } from 'lucide-react'
+import { ArrowRight, Calendar, DollarSign, PiggyBank, Sparkles } from 'lucide-react'
 import { CurrencyCode, Journal, Language } from '../types'
-import { formatMoney, PILLARS } from '../lib/kakeibo'
+import { calculateMonthMetrics, formatMoney, PILLARS } from '../lib/kakeibo'
+import { formatMonthLabel } from '../lib/date'
 import { TRANSLATIONS } from '../lib/i18n'
 
 interface HistoryViewProps {
@@ -24,20 +25,11 @@ export function HistoryView({
 
   const stats = months.map((m) => {
     const plan = journal[m]
-    const spent = plan.expenses.reduce((s, e) => s + e.amount, 0)
-    const allowance = Math.max(0, plan.income - plan.fixed - plan.savingsGoal)
-    const saved = plan.income > 0 ? plan.income - plan.fixed - spent : 0
-    const savingsRate = plan.income > 0 ? Math.round((saved / plan.income) * 100) : 0
-
-    const date = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1, 1)
-    const label = date.toLocaleDateString(lang === 'es' ? 'es-CO' : 'en-US', {
-      month: 'long',
-      year: 'numeric',
-    })
+    const { spent, allowance, savedActual: saved, savingsRate } = calculateMonthMetrics(plan)
 
     return {
       monthKey: m,
-      label,
+      label: formatMonthLabel(m, lang),
       income: plan.income,
       fixed: plan.fixed,
       savingsGoal: plan.savingsGoal,

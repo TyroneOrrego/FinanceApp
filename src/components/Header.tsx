@@ -1,20 +1,16 @@
-import React, { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ArrowDownToLine,
   ArrowLeft,
   ArrowRight,
   ArrowUpFromLine,
-  BookOpen,
-  Check,
   ChevronDown,
   Download,
   Eye,
   EyeOff,
   HelpCircle,
-  MoreVertical,
   RotateCcw,
   SlidersHorizontal,
-  Sparkles,
   Trash2,
 } from 'lucide-react'
 import { CurrencyCode, Language } from '../types'
@@ -64,18 +60,33 @@ export function Header({
   const t = TRANSLATIONS[lang]
   const shortMonthLabel = formatShortMonthLabel(month, lang)
 
-  // Outside click listener for tools dropdown
+  // Outside click and Escape key listener for tools dropdown
   useEffect(() => {
+    if (!isToolsOpen) return
+
     const handleOutsideClick = (e: MouseEvent) => {
       if (toolsRef.current && !toolsRef.current.contains(e.target as Node)) {
         setIsToolsOpen(false)
       }
     }
-    if (isToolsOpen) {
-      document.addEventListener('mousedown', handleOutsideClick)
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsToolsOpen(false)
+      }
     }
-    return () => document.removeEventListener('mousedown', handleOutsideClick)
+
+    document.addEventListener('mousedown', handleOutsideClick)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
   }, [isToolsOpen])
+
+  const closeAndRun = (action: () => void) => {
+    setIsToolsOpen(false)
+    action()
+  }
 
   return (
     <header className="ledger-header">
@@ -191,10 +202,7 @@ export function Header({
               <button
                 type="button"
                 className="tools-menu-item"
-                onClick={() => {
-                  setIsToolsOpen(false)
-                  onOpenGuide()
-                }}
+                onClick={() => closeAndRun(onOpenGuide)}
               >
                 <HelpCircle size={15} className="text-forest" />
                 <div>
@@ -209,10 +217,7 @@ export function Header({
               <button
                 type="button"
                 className="tools-menu-item"
-                onClick={() => {
-                  setIsToolsOpen(false)
-                  onExportCsv()
-                }}
+                onClick={() => closeAndRun(onExportCsv)}
               >
                 <Download size={15} />
                 <div>
@@ -225,10 +230,7 @@ export function Header({
               <button
                 type="button"
                 className="tools-menu-item"
-                onClick={() => {
-                  setIsToolsOpen(false)
-                  onExportJson()
-                }}
+                onClick={() => closeAndRun(onExportJson)}
               >
                 <ArrowDownToLine size={15} />
                 <div>
@@ -241,10 +243,7 @@ export function Header({
               <button
                 type="button"
                 className="tools-menu-item"
-                onClick={() => {
-                  setIsToolsOpen(false)
-                  fileRef.current?.click()
-                }}
+                onClick={() => closeAndRun(() => fileRef.current?.click())}
               >
                 <ArrowUpFromLine size={15} />
                 <div>
@@ -259,10 +258,7 @@ export function Header({
                   <button
                     type="button"
                     className="tools-menu-item"
-                    onClick={() => {
-                      setIsToolsOpen(false)
-                      onLoadSamples()
-                    }}
+                    onClick={() => closeAndRun(onLoadSamples)}
                   >
                     <RotateCcw size={15} />
                     <div>
@@ -277,10 +273,7 @@ export function Header({
                 <button
                   type="button"
                   className="tools-menu-item tools-item-danger"
-                  onClick={() => {
-                    setIsToolsOpen(false)
-                    onClearSamples()
-                  }}
+                  onClick={() => closeAndRun(onClearSamples)}
                 >
                   <Trash2 size={15} />
                   <div>

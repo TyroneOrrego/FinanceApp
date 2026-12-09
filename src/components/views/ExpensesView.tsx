@@ -1,7 +1,15 @@
-import React, { useMemo, useState } from 'react'
-import { Coffee, Download, Plus, RotateCcw, Search, Sparkles, Trash2, X } from 'lucide-react'
+import { FormEvent, useMemo, useState } from 'react'
+import { Coffee, Download, Plus, RotateCcw, Search, Trash2, X } from 'lucide-react'
 import { CurrencyCode, Expense, ExpenseKind, Language, Pillar, SortOption } from '../../types'
-import { CURRENCIES, formatMoney, PILLARS } from '../../lib/kakeibo'
+import {
+  CURRENCIES,
+  formatMoney,
+  isZeroDecimalCurrency,
+  parseAmountInput,
+  PILLARS,
+  sanitizeAmountInput,
+} from '../../lib/kakeibo'
+import { getTodayIsoDate } from '../../lib/date'
 import { TRANSLATIONS } from '../../lib/i18n'
 import { ExpenseItemRow } from '../ExpenseItemRow'
 
@@ -41,10 +49,11 @@ export function ExpensesView({
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedKindFilter, setSelectedKindFilter] = useState<'All' | ExpenseKind>('All')
   const [sortBy, setSortBy] = useState<SortOption>('date-desc')
+  const [quickAmount, setQuickAmount] = useState('')
 
   const t = TRANSLATIONS[lang]
   const tt = t.track
-  const isCop = currency === 'COP'
+  const isZeroDec = isZeroDecimalCurrency(currency)
   const currencySymbol = CURRENCIES[currency]?.symbol || '$'
 
   const filteredExpenses = useMemo(() => {
@@ -68,19 +77,20 @@ export function ExpensesView({
       })
   }, [expenses, searchQuery, selectedPillarFilter, selectedKindFilter, sortBy])
 
-  const handleQuickSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleQuickSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const form = e.currentTarget
     const formData = new FormData(form)
-    const amount = Number(formData.get('amount'))
+    const amount = parseAmountInput(quickAmount, currency)
     const description = String(formData.get('description') || '').trim()
-    const date = String(formData.get('date') || new Date().toISOString().slice(0, 10))
+    const date = String(formData.get('date') || getTodayIsoDate())
     const pillar = String(formData.get('pillar')) as Pillar
     const kind = String(formData.get('kind')) as ExpenseKind
 
-    if (!amount || amount <= 0 || !description) return
+    if (amount <= 0 || !description) return
 
     onQuickAdd({ amount, description, date, pillar, kind })
+    setQuickAmount('')
     form.reset()
   }
 
@@ -117,7 +127,7 @@ export function ExpensesView({
           </div>
         </div>
 
-        <form id="quick-expense-form" onSubmit={handleQuickSubmit}>
+        <form id="quick-expense-form" onSubmit={handleQuickSubmit} noValidate>
           <div className="pillar-choices">
             {PILLARS.map((p) => {
               const pTrans = t.pillars[p.name]
@@ -148,11 +158,13 @@ export function ExpensesView({
                 <span className="currency-symbol">{currencySymbol}</span>
                 <input
                   name="amount"
-                  type="number"
-                  step={isCop ? '1' : '0.01'}
-                  min={isCop ? '100' : '0.01'}
+                  type="text"
+                  inputMode={isZeroDec ? 'numeric' : 'decimal'}
+                  autoComplete="off"
                   required
-                  placeholder={isCop ? '50000' : '0.00'}
+                  placeholder={isZeroDec ? '50000' : '0.00'}
+                  value={quickAmount}
+                  onChange={(e) => setQuickAmount(sanitizeAmountInput(e.target.value, currency))}
                 />
               </div>
             </label>
@@ -162,7 +174,7 @@ export function ExpensesView({
               <input
                 name="date"
                 type="date"
-                defaultValue={new Date().toISOString().slice(0, 10)}
+                defaultValue={getTodayIsoDate()}
               />
             </label>
 

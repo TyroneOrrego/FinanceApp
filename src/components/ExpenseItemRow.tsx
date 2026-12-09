@@ -1,7 +1,7 @@
-import React, { memo } from 'react'
+import { memo } from 'react'
 import { Edit2, Trash2 } from 'lucide-react'
 import { CurrencyCode, Expense, Language } from '../types'
-import { formatMoney, PILLARS } from '../lib/kakeibo'
+import { formatMoney, PILLAR_MAP } from '../lib/kakeibo'
 import { formatExpenseDate } from '../lib/date'
 import { TRANSLATIONS } from '../lib/i18n'
 
@@ -23,7 +23,7 @@ export const ExpenseItemRow = memo(function ExpenseItemRow({
   onRemove,
 }: ExpenseItemRowProps) {
   const t = TRANSLATIONS[lang]
-  const pillar = PILLARS.find((item) => item.name === expense.pillar)
+  const pillar = PILLAR_MAP[expense.pillar]
   const pillarTrans = t.pillars[expense.pillar]
   const formattedDate = formatExpenseDate(expense.date, lang)
 

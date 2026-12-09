@@ -1,4 +1,4 @@
-import { BookOpen, CheckCircle2, HeartHandshake, ShieldCheck, Sparkles, X } from 'lucide-react'
+import { CheckCircle2, HeartHandshake, Sparkles, X } from 'lucide-react'
 import { Language } from '../types'
 import { PILLARS } from '../lib/kakeibo'
 import { TRANSLATIONS } from '../lib/i18n'

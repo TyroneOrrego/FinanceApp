@@ -1,7 +1,13 @@
-import React, { useMemo, useCallback } from 'react'
-import { Check, Layers, PiggyBank, ShieldCheck, Sparkles, Wallet } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Check, PiggyBank } from 'lucide-react'
 import { CurrencyCode, Language, MonthPlan } from '../../types'
-import { CURRENCIES, formatMoney } from '../../lib/kakeibo'
+import {
+  CURRENCIES,
+  formatMoney,
+  isZeroDecimalCurrency,
+  parseAmountInput,
+  sanitizeAmountInput,
+} from '../../lib/kakeibo'
 import { formatMonthLabel } from '../../lib/date'
 import { TRANSLATIONS } from '../../lib/i18n'
 
@@ -17,6 +23,64 @@ interface BudgetViewProps {
   lang: Language
   privacyMode: boolean
   onUpdatePlan: (patch: Partial<MonthPlan>) => void
+}
+
+type NumericPlanField = 'income' | 'fixed' | 'savingsGoal'
+
+interface BudgetNumberInputProps {
+  id: string
+  ariaLabel: string
+  value: number
+  placeholder: string
+  currency: CurrencyCode
+  currencySymbol: string
+  onChangeValue: (val: number) => void
+}
+
+function BudgetNumberInput({
+  id,
+  ariaLabel,
+  value,
+  placeholder,
+  currency,
+  currencySymbol,
+  onChangeValue,
+}: BudgetNumberInputProps) {
+  const isZeroDec = isZeroDecimalCurrency(currency)
+  const [draft, setDraft] = useState(() => (value > 0 ? String(value) : ''))
+  const [isFocused, setIsFocused] = useState(false)
+
+  useEffect(() => {
+    if (!isFocused) {
+      setDraft(value > 0 ? String(value) : '')
+    }
+  }, [value, isFocused])
+
+  return (
+    <div className="input-prefix">
+      <span className="currency-symbol">{currencySymbol}</span>
+      <input
+        id={id}
+        aria-label={ariaLabel}
+        type="text"
+        inputMode={isZeroDec ? 'numeric' : 'decimal'}
+        autoComplete="off"
+        value={draft}
+        onFocus={() => setIsFocused(true)}
+        onBlur={() => {
+          setIsFocused(false)
+          const parsed = parseAmountInput(draft, currency)
+          setDraft(parsed > 0 ? String(parsed) : '')
+        }}
+        onChange={(e) => {
+          const sanitized = sanitizeAmountInput(e.target.value, currency)
+          setDraft(sanitized)
+          onChangeValue(parseAmountInput(sanitized, currency))
+        }}
+        placeholder={placeholder}
+      />
+    </div>
+  )
 }
 
 export function BudgetView({
@@ -35,23 +99,8 @@ export function BudgetView({
   const t = TRANSLATIONS[lang]
   const tb = t.budget
   const monthLabel = formatMonthLabel(month, lang)
-  const isCop = currency === 'COP'
+  const isZeroDec = isZeroDecimalCurrency(currency)
   const currencySymbol = CURRENCIES[currency]?.symbol || '$'
-
-  // Generic handler: for COP strip non-digits; for others allow decimals
-  const handleNumericChange = useCallback(
-    (field: 'income' | 'fixed' | 'savingsGoal') => (e: React.ChangeEvent<HTMLInputElement>) => {
-      const raw = e.target.value
-      if (isCop) {
-        const digits = raw.replace(/[^0-9]/g, '')
-        onUpdatePlan({ [field]: digits === '' ? 0 : parseInt(digits, 10) })
-      } else {
-        const num = parseFloat(raw)
-        onUpdatePlan({ [field]: isNaN(num) ? 0 : num })
-      }
-    },
-    [isCop, onUpdatePlan]
-  )
 
   // Allocation Stream breakdown (Income = Fixed + Savings + Spendable)
   const allocationBreakdown = useMemo(() => {
@@ -63,6 +112,40 @@ export function BudgetView({
     const allowancePct = Math.max(0, 100 - fixedPct - savingsPct)
     return { fixedPct, savingsPct, allowancePct }
   }, [plan.income, plan.fixed, plan.savingsGoal])
+
+  const budgetFields: {
+    field: NumericPlanField
+    id: string
+    ariaLabel: string
+    label: string
+    subnote: string
+    placeholder: string
+  }[] = [
+    {
+      field: 'income',
+      id: 'income-input',
+      ariaLabel: 'Monthly income',
+      label: tb.incomeLabel,
+      subnote: tb.incomeSubnote,
+      placeholder: isZeroDec ? '4250000' : '0.00',
+    },
+    {
+      field: 'fixed',
+      id: 'fixed-input',
+      ariaLabel: 'Fixed expenses',
+      label: tb.fixedLabel,
+      subnote: tb.fixedSubnote,
+      placeholder: isZeroDec ? '1800000' : '0.00',
+    },
+    {
+      field: 'savingsGoal',
+      id: 'savings-input',
+      ariaLabel: 'Savings goal',
+      label: tb.savingsLabel,
+      subnote: tb.savingsSubnote,
+      placeholder: isZeroDec ? '700000' : '0.00',
+    },
+  ]
 
   return (
     <div className="ledger-screen">
@@ -176,71 +259,25 @@ export function BudgetView({
 
       {/* Input Fields */}
       <section className="panel budget-panel">
-        <div className="budget-field-group">
-          <div className="field-header">
-            <label htmlFor="income-input" className="field-label">
-              {tb.incomeLabel}
-            </label>
-            <span className="field-subnote">{tb.incomeSubnote}</span>
-          </div>
-          <div className="input-prefix">
-            <span className="currency-symbol">{currencySymbol}</span>
-            <input
-              id="income-input"
-              aria-label="Monthly income"
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              value={plan.income || ''}
-              onChange={handleNumericChange('income')}
-              placeholder={isCop ? '4250000' : '0.00'}
+        {budgetFields.map((cfg) => (
+          <div key={cfg.field} className="budget-field-group">
+            <div className="field-header">
+              <label htmlFor={cfg.id} className="field-label">
+                {cfg.label}
+              </label>
+              <span className="field-subnote">{cfg.subnote}</span>
+            </div>
+            <BudgetNumberInput
+              id={cfg.id}
+              ariaLabel={cfg.ariaLabel}
+              value={plan[cfg.field]}
+              placeholder={cfg.placeholder}
+              currency={currency}
+              currencySymbol={currencySymbol}
+              onChangeValue={(val) => onUpdatePlan({ [cfg.field]: val })}
             />
           </div>
-        </div>
-
-        <div className="budget-field-group">
-          <div className="field-header">
-            <label htmlFor="fixed-input" className="field-label">
-              {tb.fixedLabel}
-            </label>
-            <span className="field-subnote">{tb.fixedSubnote}</span>
-          </div>
-          <div className="input-prefix">
-            <span className="currency-symbol">{currencySymbol}</span>
-            <input
-              id="fixed-input"
-              aria-label="Fixed expenses"
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              value={plan.fixed || ''}
-              onChange={handleNumericChange('fixed')}
-              placeholder={isCop ? '1800000' : '0.00'}
-            />
-          </div>
-        </div>
-
-        <div className="budget-field-group">
-          <div className="field-header">
-            <label htmlFor="savings-input" className="field-label">
-              {tb.savingsLabel}
-            </label>
-            <span className="field-subnote">{tb.savingsSubnote}</span>
-          </div>
-          <div className="input-prefix">
-            <span className="currency-symbol">{currencySymbol}</span>
-            <input
-              id="savings-input"
-              aria-label="Savings goal"
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              value={plan.savingsGoal || ''}
-              onChange={handleNumericChange('savingsGoal')}
-              placeholder={isCop ? '700000' : '0.00'}
-            />
-          </div>
-        </div>
+        ))}
 
         <div className="savings-target-rate">
           <PiggyBank size={18} />

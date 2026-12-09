@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import confetti from 'canvas-confetti'
 import { Sparkles } from 'lucide-react'
 
@@ -53,13 +53,28 @@ export function KakeiboDashboard() {
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null)
   const [isGuideOpen, setIsGuideOpen] = useState(false)
   const [notice, setNotice] = useState('')
+  const noticeTimerRef = useRef<number | null>(null)
 
   const t = TRANSLATIONS[lang]
 
-  const showNotice = (msg: string) => {
+  const showNotice = useCallback((msg: string) => {
+    if (noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current)
+    }
     setNotice(msg)
-    window.setTimeout(() => setNotice(''), 3500)
-  }
+    noticeTimerRef.current = window.setTimeout(() => {
+      setNotice('')
+      noticeTimerRef.current = null
+    }, 3500)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current)
+      }
+    }
+  }, [])
 
   // Keyboard shortcuts (N for new expense, Esc to close modals)
   useKeyboardShortcuts({
